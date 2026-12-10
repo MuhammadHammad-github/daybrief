@@ -118,8 +118,15 @@ workspacesRouter.post("/:id/invites", async (req, res) => {
   });
   if (invitee?.memberships.length) throw new HttpError(409, "Already a member");
 
-  const invite = await prisma.invite.create({
-    data: { email, workspace_id: id, invited_by_id: req.userId },
+  // One invite row per email per workspace. A pending one is a duplicate; an accepted one belongs to
+  // someone who has since left or been removed, so it's reopened to let them back in.
+  const key = { email_workspace_id: { email, workspace_id: id } };
+  const existing = await prisma.invite.findUnique({ where: key });
+  if (existing && !existing.accepted) throw new HttpError(409, "Already invited. They'll see it when they log in.");
+  const invite = await prisma.invite.upsert({
+    where: key,
+    create: { email, workspace_id: id, invited_by_id: req.userId },
+    update: { accepted: false, invited_by_id: req.userId, created_at: new Date() },
     include: { workspace: true },
   });
   if (invitee?.email_verified) {

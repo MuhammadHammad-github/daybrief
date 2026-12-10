@@ -62,15 +62,18 @@ export async function sendDueSummaries(now = new Date(), onlyWorkspaceIds?: stri
     const posts = s.members.reduce((n, m) => n + m.days_posted, 0);
     if (!posts) continue; // a silent week isn't worth an email
 
-    const possible = s.members.length * 7;
+    // Same rule as the summary page: only weekdays count (any 7 days hold exactly 5).
+    const weekdayPosts = (m: { days: string[] }) => m.days.filter((d) => ![0, 6].includes(new Date(d).getUTCDay())).length;
+    const possible = s.members.length * 5;
+    const counted = s.members.reduce((n, m) => n + weekdayPosts(m), 0);
     const width = Math.max(...s.members.map((m) => m.name.length));
     const text =
       `Here's how ${ws.name} did last week (${fmt(s.from)} – ${fmt(s.to)}).\n\n` +
-      `Participation: ${Math.round((posts / possible) * 100)}% (${posts} of ${possible} possible check-ins)\n\n` +
+      `Participation: ${Math.round((counted / possible) * 100)}% (${counted} of ${possible} weekday check-ins)\n\n` +
       `Who posted:\n` +
       [...s.members]
-        .sort((a, b) => b.days_posted - a.days_posted || a.name.localeCompare(b.name))
-        .map((m) => `  ${m.name.padEnd(width)}  ${m.days_posted}/7`)
+        .sort((a, b) => weekdayPosts(b) - weekdayPosts(a) || a.name.localeCompare(b.name))
+        .map((m) => `  ${m.name.padEnd(width)}  ${weekdayPosts(m)}/5`)
         .join("\n") +
       `\n\n` +
       (s.blockers.length

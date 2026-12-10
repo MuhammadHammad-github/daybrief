@@ -3,6 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
+ * Spread onto a modal <dialog> (with p-0, so its content covers it) to close it on a backdrop click:
+ * a click whose target is the <dialog> itself landed outside the content. Both press and release must
+ * be on the backdrop, so drag-selecting text from a field to outside doesn't close it by surprise.
+ */
+// Closing the element fires the dialog's own onClose, same as pressing Esc.
+export const closeOnBackdrop = (() => {
+  let pressedOnBackdrop = false;
+  return {
+    onMouseDown: (e: React.MouseEvent<HTMLDialogElement>) => void (pressedOnBackdrop = e.target === e.currentTarget),
+    onClick: (e: React.MouseEvent<HTMLDialogElement>) => {
+      if (pressedOnBackdrop && e.target === e.currentTarget) e.currentTarget.close();
+    },
+  };
+})();
+
+/**
  * "Are you sure?" modal for destructive actions, replacing the browser's confirm().
  * Native <dialog>: showModal() gives focus trapping, Esc to close and a backdrop for free.
  * Shows its own busy state and the error if onConfirm throws; closes when onConfirm succeeds.
@@ -46,6 +62,7 @@ export function ConfirmDialog(props: {
       aria-labelledby="confirm-title"
       className="m-auto w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-0 shadow-2xl backdrop:bg-zinc-900/40 backdrop:backdrop-blur-sm open:animate-fade-up"
       onClose={() => (setError(undefined), props.onClose())}
+      {...closeOnBackdrop}
     >
       <div className="flex gap-4 p-6">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">{props.icon}</span>

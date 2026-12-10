@@ -11,9 +11,24 @@ import { AccountMenu, InvitesMenu, NotificationsMenu } from "./NavMenus";
 // Wraps every logged-in page: loads who you are (a 401 sends you to /login), and shows the top bar.
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { data: user, reload } = useApi<User>("/auth/me");
+  const { data: user, error, reload } = useApi<User>("/auth/me");
 
-  if (!user) return null; // brief blank while /auth/me loads (or while redirecting to /login)
+  // All tabs share one login cookie. If another tab logs out, or logs in as someone else (e.g. via a
+  // password-reset link), this tab would keep showing the old account while acting as the new one.
+  // So whenever the tab is focused again, re-check who's logged in.
+  useEffect(() => {
+    if (!user) return;
+    async function recheck() {
+      const now = await api<User>("/auth/me").catch(() => null); // logged out → api() sends us to /login
+      if (!now) return;
+      if (now.id !== user!.id) window.location.reload(); // another account: drop every bit of this tab's state
+      else if (now.email_verified !== user!.email_verified) reload(); // verified in another tab: hide the banner
+    }
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, [user, reload]);
+
+  if (!user) return <Loading error={error} onRetry={reload} />; // also shown while a 401 redirects to /login
 
   return (
     <div className="min-h-screen">
@@ -41,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      {!user.email_verified && <VerifyBanner email={user.email} onFocusBack={reload} />}
+      {!user.email_verified && <VerifyBanner email={user.email} />}
       <main className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
         <UserContext value={user}>{children}</UserContext>
       </main>
@@ -50,14 +65,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 }
 
 // Shown until the user clicks the link we emailed at sign-up. Invites stay hidden until then.
-function VerifyBanner({ email, onFocusBack }: { email: string; onFocusBack: () => void }) {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | { error: string }>("idle");
-
-  // They'll usually verify in another tab; re-check when they come back to this one.
+// Full-page placeholder until we know who's logged in. On free hosting the API sleeps when idle and
+// takes ~30s to wake, so after a few seconds say so instead of looking broken.
+function Loading({ error, onRetry }: { error?: string; onRetry: () => void }) {
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
-    window.addEventListener("focus", onFocusBack);
-    return () => window.removeEventListener("focus", onFocusBack);
-  }, [onFocusBack]);
+    const id = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(id);
+  }, []);
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center" role="status">
+      <span className={error ? "" : "animate-pulse"}><Logo /></span>
+      {error ? (
+        <>
+          <p className="text-sm text-zinc-500">Couldn&apos;t reach the server. {error}</p>
+          <button className="btn-ghost" onClick={onRetry}>Try again</button>
+        </>
+      ) : (
+        slow && <p className="max-w-xs text-sm text-zinc-500">Waking up the server. This can take up to 30 seconds the first time.</p>
+      )}
+    </div>
+  );
+}
+
+// It disappears by itself when they verify in another tab (AppShell re-checks on focus).
+function VerifyBanner({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | { error: string }>("idle");
 
   async function resend() {
     setState("sending");

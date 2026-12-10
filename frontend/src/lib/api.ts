@@ -63,18 +63,23 @@ export async function api<T = unknown>(path: string, method = "GET", body?: unkn
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-/** Load data from a GET endpoint. Call reload() after a change to refetch. Pass null to skip. */
+/**
+ * Load data from a GET endpoint. Call reload() after a change to refetch. Pass null to skip.
+ * Results are remembered with the path they came from: when the path changes (another day, week...)
+ * you get `undefined` (a loading state) instead of the previous path's data. A reload of the same
+ * path keeps showing the current data until the fresh copy arrives, so nothing flickers.
+ */
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<{ path: string; data?: T; error?: string }>();
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     if (!path) return;
     let cancelled = false;
     api<T>(path).then(
-      (d) => !cancelled && (setData(d), setError(undefined)),
-      (e: Error) => !cancelled && setError(e.message),
+      (data) => !cancelled && setResult({ path, data }),
+      // keep showing the last good data for this path (e.g. a polling hiccup), plus the error
+      (e: Error) => !cancelled && setResult((prev) => ({ path, data: prev?.path === path ? prev.data : undefined, error: e.message })),
     );
     return () => {
       cancelled = true;
@@ -82,7 +87,8 @@ export function useApi<T>(path: string | null) {
   }, [path, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  return { data, error, reload };
+  const current = result?.path === path ? result : undefined;
+  return { data: current?.data, error: current?.error, reload };
 }
 
 // ---- Dates ----

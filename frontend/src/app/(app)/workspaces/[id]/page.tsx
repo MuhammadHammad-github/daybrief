@@ -51,6 +51,16 @@ function Workspace() {
     return () => observer.disconnect();
   }, [loaded]);
 
+  // Browser tab / history title. Metadata can't do this (the name loads in the browser), so set it
+  // directly and put the previous title back when leaving.
+  const name = workspace.data?.name;
+  useEffect(() => {
+    if (!name) return;
+    const previous = document.title;
+    document.title = `${name} · Daybrief`;
+    return () => void (document.title = previous);
+  }, [name]);
+
   if (workspace.error) {
     return (
       <div className="card flex flex-col items-center px-6 py-14 text-center">

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api, browserTimeZone, useApi, type MyWorkspace, type Workspace } from "@/lib/api";
 import { ChevronRight, Globe, Plus, Users } from "@/components/icons";
 import { cityOf, PageSlide, WorkspaceAvatar } from "@/components/ui";
+import { closeOnBackdrop } from "@/components/ConfirmDialog";
 
 export default function WorkspacesPage() {
   return <PageSlide><WorkspaceList /></PageSlide>;
@@ -116,12 +117,14 @@ function CreateWorkspaceDialog({ dialogRef }: { dialogRef: React.RefObject<HTMLD
   return (
     <dialog
       ref={dialogRef}
-      className="m-auto w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-0 shadow-2xl backdrop:bg-zinc-900/40 backdrop:backdrop-blur-sm"
+      aria-labelledby="new-workspace-title"
+      className="m-auto w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-0 shadow-2xl backdrop:bg-zinc-900/40 backdrop:backdrop-blur-sm open:animate-fade-up"
       onClose={() => setError(undefined)}
+      {...closeOnBackdrop}
     >
       <form onSubmit={create} className="space-y-5 p-6">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">New workspace</h2>
+          <h2 id="new-workspace-title" className="text-lg font-semibold tracking-tight">New workspace</h2>
           <p className="mt-1 text-sm text-zinc-500">You&apos;ll be its admin and can invite your team next.</p>
         </div>
         <div>

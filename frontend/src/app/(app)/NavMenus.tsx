@@ -121,7 +121,7 @@ export function InvitesMenu() {
       reload();
       if (action === "accept") {
         document.getElementById(INVITES_ID)?.hidePopover();
-        router.push(`/workspaces/${invite.workspace.id}`);
+        router.push(`/workspaces/${invite.workspace.id}`, { transitionTypes: ["nav-forward"] });
       }
     } catch (err) {
       setError((err as Error).message);

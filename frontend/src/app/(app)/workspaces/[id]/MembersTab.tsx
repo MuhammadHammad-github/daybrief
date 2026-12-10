@@ -29,8 +29,10 @@ export function MembersTab({ workspace, me, isAdmin, onChange }: Props) {
   const setRole = (userId: string, role: Role) =>
     run(() => api(`/workspaces/${workspace.id}/members/${userId}`, "PATCH", { role }));
 
-  // the member waiting in the "remove / leave?" dialog
+  // The member in the "remove / leave?" dialog. Kept after closing (only `confirmOpen` flips), so the
+  // dialog's text doesn't change to "Remove undefined?" in the frame before it disappears.
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const leaving = removing?.id === me.id;
   async function confirmRemove() {
     await api(`/workspaces/${workspace.id}/members/${removing!.id}`, "DELETE"); // errors show in the dialog
@@ -38,15 +40,26 @@ export function MembersTab({ workspace, me, isAdmin, onChange }: Props) {
     else onChange();
   }
 
+  // The invite form has its own busy/error state, shown next to it (not at the top of the members list).
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string>();
   async function invite(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const email = String(new FormData(form).get("email"));
     setSent(undefined);
-    await run(
-      () => api(`/workspaces/${workspace.id}/invites`, "POST", { email }),
-      () => (form.reset(), setSent(email), invites.reload()),
-    );
+    setInviteError(undefined);
+    setInviting(true);
+    try {
+      await api(`/workspaces/${workspace.id}/invites`, "POST", { email }); // also sends the email, so it can take a second
+      form.reset();
+      setSent(email);
+      invites.reload();
+    } catch (err) {
+      setInviteError((err as Error).message);
+    } finally {
+      setInviting(false);
+    }
   }
 
   const members = [...workspace.memberships].sort(
@@ -93,7 +106,7 @@ export function MembersTab({ workspace, me, isAdmin, onChange }: Props) {
                 {(isAdmin || isMe) && (
                   <button
                     className="btn-icon hover:bg-red-50 hover:text-red-600"
-                    onClick={() => setRemoving({ id: m.user_id, name: m.user.name })}
+                    onClick={() => (setRemoving({ id: m.user_id, name: m.user.name }), setConfirmOpen(true))}
                     aria-label={isMe ? "Leave workspace" : `Remove ${m.user.name}`}
                     title={isMe ? "Leave workspace" : "Remove from workspace"}
                   >
@@ -115,11 +128,20 @@ export function MembersTab({ workspace, me, isAdmin, onChange }: Props) {
                 We&apos;ll email them a link. They join after signing up or logging in with that address.
               </p>
             </div>
-            <input className="input" name="email" type="email" required placeholder="teammate@company.com" aria-label="Email" onChange={() => setSent(undefined)} />
-            <button className="btn w-full">
-              <Send className="size-4" /> Send invite
+            <input
+              className="input"
+              name="email"
+              type="email"
+              required
+              placeholder="teammate@company.com"
+              aria-label="Email"
+              onChange={() => (setSent(undefined), setInviteError(undefined))}
+            />
+            <button className="btn w-full" disabled={inviting}>
+              <Send className="size-4" /> {inviting ? "Sending…" : "Send invite"}
             </button>
-            {sent && <p className="text-xs text-emerald-700">Invite sent to {sent}.</p>}
+            {sent && <p className="text-xs text-emerald-700" role="status">Invite sent to {sent}.</p>}
+            {inviteError && <p className="text-xs text-red-600" role="alert">{inviteError}</p>}
           </form>
 
           {!!invites.data?.length && (
@@ -142,8 +164,8 @@ export function MembersTab({ workspace, me, isAdmin, onChange }: Props) {
       )}
 
       <ConfirmDialog
-        open={!!removing}
-        onClose={() => setRemoving(undefined)}
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
         icon={leaving ? <LogOut className="size-5" /> : <Trash className="size-5" />}
         title={leaving ? `Leave ${workspace.name}?` : `Remove ${removing?.name}?`}
         confirmLabel={leaving ? "Leave workspace" : "Remove member"}

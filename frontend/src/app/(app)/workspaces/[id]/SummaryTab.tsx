@@ -10,16 +10,22 @@ const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * DAY_M
 const weekday = (day: string) =>
   new Date(day + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
 const isWeekend = (day: string) => [0, 6].includes(new Date(day + "T00:00:00Z").getUTCDay());
+const WEEKDAYS = 5;
 
 export function SummaryTab({ workspaceId, timezone }: { workspaceId: string; timezone: string }) {
   const today = todayIn(timezone);
   const [to, setTo] = useState(today);
   const { data, error } = useApi<Summary>(`/workspaces/${workspaceId}/summary?to=${to}`);
 
-  const days = data ? Array.from({ length: 7 }, (_, i) => addDays(dayOf(data.from), i)) : [];
+  const from = addDays(to, -6);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
   const posts = data?.members.reduce((n, m) => n + m.days_posted, 0) ?? 0;
-  const possible = (data?.members.length ?? 0) * 7;
-  const members = data ? [...data.members].sort((a, b) => b.days_posted - a.days_posted || a.name.localeCompare(b.name)) : [];
+  // Standups are a weekday thing (reminders skip weekends), and any 7 days hold exactly 5 weekdays.
+  // Weekend posts still show in the grid and the "Updates posted" count; they just don't inflate the %.
+  const weekdayPosts = (m: Summary["members"][number]) => m.days.filter((d) => !isWeekend(d)).length;
+  const possible = (data?.members.length ?? 0) * WEEKDAYS;
+  const participation = possible ? Math.round((data!.members.reduce((n, m) => n + weekdayPosts(m), 0) / possible) * 100) : 0;
+  const members = data ? [...data.members].sort((a, b) => weekdayPosts(b) - weekdayPosts(a) || a.name.localeCompare(b.name)) : [];
 
   return (
     <div className="space-y-6">
@@ -28,7 +34,7 @@ export function SummaryTab({ workspaceId, timezone }: { workspaceId: string; tim
           <ChevronLeft className="size-4" />
         </button>
         <span className="min-w-48 text-center text-sm font-medium">
-          {data ? `${formatDay(dayOf(data.from))} – ${formatDay(dayOf(data.to))}` : "…"}
+          {formatDay(from)} – {formatDay(to)}
         </span>
         <button className="btn-icon" onClick={() => setTo(addDays(to, 7))} disabled={to >= today} aria-label="Next week">
           <ChevronRight className="size-4" />
@@ -44,7 +50,7 @@ export function SummaryTab({ workspaceId, timezone }: { workspaceId: string; tim
       {data && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Participation" value={`${possible ? Math.round((posts / possible) * 100) : 0}%`} hint="of possible check-ins" />
+            <Stat label="Participation" value={`${participation}%`} hint="of weekday check-ins" />
             <Stat label="Updates posted" value={String(posts)} hint={`across ${data.members.length} ${data.members.length === 1 ? "member" : "members"}`} />
             <Stat
               label="Blockers raised"
@@ -72,7 +78,7 @@ export function SummaryTab({ workspaceId, timezone }: { workspaceId: string; tim
                         {weekday(d)}
                       </th>
                     ))}
-                    <th className="px-5 py-2.5 text-right font-medium">Days</th>
+                    <th className="px-5 py-2.5 text-right font-medium" title="Weekdays posted">Weekdays</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
@@ -99,8 +105,8 @@ export function SummaryTab({ workspaceId, timezone }: { workspaceId: string; tim
                           </td>
                         );
                       })}
-                      <td className={`px-5 py-3 text-right tabular-nums ${m.days_posted ? "text-zinc-700" : "font-medium text-red-600"}`}>
-                        {m.days_posted}/7
+                      <td className={`px-5 py-3 text-right tabular-nums ${weekdayPosts(m) ? "text-zinc-700" : "font-medium text-red-600"}`}>
+                        {weekdayPosts(m)}/{WEEKDAYS}
                       </td>
                     </tr>
                   ))}

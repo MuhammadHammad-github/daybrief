@@ -162,6 +162,10 @@ try {
   const me = (await call("GET", "/auth/me", alice)).body.id;
   assert.equal((await call("DELETE", `/workspaces/${ws}/members/${me}`, alice)).status, 400); // last admin
   assert.equal((await call("DELETE", `/workspaces/${ws}/members/${bobId}`, bob)).status, 204); // bob leaves
+  r = await call("POST", `/workspaces/${ws}/invites`, alice, { email: bobEmail }); // ...and can be invited back
+  assert.equal(r.status, 201);
+  assert.equal((await call("POST", `/invites/${r.body.id}/accept`, bob)).status, 200);
+  assert.equal((await call("DELETE", `/workspaces/${ws}/members/${bobId}`, alice)).status, 204); // admin removes him
   assert.equal((await call("DELETE", `/workspaces/${ws}`, alice)).status, 204);
 
   // --- reminders (called directly with fake clocks, limited to this test's workspace) ---
@@ -209,7 +213,8 @@ try {
   assert.match(sent[0].Subject, new RegExp(`${rName}: your weekly standup summary`));
   const { Text } = await (await fetch(`${mailpit}/api/v1/message/${sent[0].ID}`)).json();
   assert.match(Text, /Mon, Nov 30 – Sun, Dec 6/);
-  assert.match(Text, /Alice\s+1\/7/);
+  assert.match(Text, /Alice\s+1\/5/); // Dec 2 is a Wednesday: 1 of 5 weekdays
+  assert.match(Text, /Participation: 20% \(1 of 5 weekday check-ins\)/);
   assert.match(Text, /VPN keeps dropping/);
 
   console.log("ALL CHECKS PASSED");

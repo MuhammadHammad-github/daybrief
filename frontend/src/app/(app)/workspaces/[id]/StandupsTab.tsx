@@ -98,7 +98,7 @@ export function StandupsTab({ workspace, me }: { workspace: WorkspaceDetail; me:
       </div>
 
       {!blockersOnly && standups && (
-        <CheckIn workspace={workspace} standups={standups} label={day === today ? "Today" : formatDay(day)} onShowBlockers={() => setBlockersOnly(true)} />
+        <CheckIn workspace={workspace} standups={standups} isToday={day === today} label={day === today ? "Today" : formatDay(day)} onShowBlockers={() => setBlockersOnly(true)} />
       )}
     </div>
   );
@@ -148,7 +148,7 @@ function StandupCard({ standup: s, showDate }: { standup: Standup; showDate: boo
 }
 
 // Right column: who has posted for the selected day.
-function CheckIn(props: { workspace: WorkspaceDetail; standups: Standup[]; label: string; onShowBlockers: () => void }) {
+function CheckIn(props: { workspace: WorkspaceDetail; standups: Standup[]; isToday: boolean; label: string; onShowBlockers: () => void }) {
   const byUser = new Map(props.standups.map((s) => [s.user_id, s]));
   const members = [...props.workspace.memberships].sort(
     (a, b) => Number(byUser.has(b.user_id)) - Number(byUser.has(a.user_id)) || a.user.name.localeCompare(b.user.name),
@@ -180,7 +180,7 @@ function CheckIn(props: { workspace: WorkspaceDetail; standups: Standup[]; label
                     <Check className="size-3.5" /> {timeOf(s.created_at)}
                   </span>
                 ) : (
-                  <span className="text-xs text-zinc-400">Waiting</span>
+                  <span className="text-xs text-zinc-400">{props.isToday ? "Waiting" : "No update"}</span>
                 )}
               </li>
             );

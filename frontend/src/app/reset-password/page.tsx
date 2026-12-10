@@ -53,11 +53,11 @@ function ResetForm() {
           <label className="label" htmlFor="password">New password</label>
           <input className="input" id="password" name="password" type="password" required minLength={8} autoComplete="new-password" placeholder="At least 8 characters" autoFocus />
         </div>
-        {error && (
+        {(error || !token) && (
           <div className="error flex items-start gap-2" role="alert">
             <Alert className="mt-0.5 size-4 shrink-0" />
             <span>
-              {error}{" "}
+              {error ?? "This link is incomplete. Open the full link from the email, or ask for a new one."}{" "}
               <Link href="/login" className="font-medium underline">Request a new link</Link>
             </span>
           </div>

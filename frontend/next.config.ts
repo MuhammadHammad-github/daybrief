@@ -6,9 +6,14 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/:path*` }];
   },
-  // Logged-out users get bounced from /workspaces to /login by AppShell.
+  // "/" → your workspaces if you have a login cookie, else the public login page.
+  // Visitors and search engines land straight on a real page instead of bouncing through a private one.
+  // (Only checks the cookie exists; a stale one still ends up at /login via AppShell's 401 handling.)
   async redirects() {
-    return [{ source: "/", destination: "/workspaces", permanent: false }];
+    return [
+      { source: "/", has: [{ type: "cookie", key: "token" }], destination: "/workspaces", permanent: false },
+      { source: "/", destination: "/login", permanent: false },
+    ];
   },
   cacheComponents: true,
   partialPrefetching: true,
