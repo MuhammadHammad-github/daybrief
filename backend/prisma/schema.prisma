@@ -1,0 +1,92 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  name String
+  password_hash String
+  email_verified Boolean @default(false) // proven by clicking the emailed link; needed to see/accept invites
+  sent_invites Invite[] @relation("InvitedBy")
+  memberships Membership[]
+  standups Standup[]
+  notifications Notification[]
+  created_at DateTime @default(now())
+}
+
+model WorkSpace {
+  id String @id @default(uuid())
+  name String
+  memberships Membership[]
+  invites Invite[]
+  standups Standup[]
+  timezone String @default("UTC") // IANA name, e.g. "Asia/Kolkata". Decides what "today" means for this team.
+  reminder_time String? @default("10:00") // "HH:MM" in the workspace timezone; null = reminders off
+  last_reminder_date DateTime? @db.Date // local day the last reminder went out, so it never sends twice
+  last_summary_date DateTime? @db.Date // local Monday the last weekly summary email went out
+  created_at DateTime @default(now())
+}
+
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+model Membership {
+ user_id String
+ workspace_id String
+ role Role @default(MEMBER)
+ user User @relation(fields:[user_id], references:[id], onDelete: Cascade)
+ workspace WorkSpace @relation(fields:[workspace_id], references:[id], onDelete: Cascade)
+ created_at DateTime @default(now())
+
+ @@id([user_id, workspace_id])
+}
+
+model Invite {
+  id String @id @default(uuid())
+  email String 
+  invited_by_id String
+  workspace_id String
+  invited_by User @relation("InvitedBy", fields:[invited_by_id], references:[id], onDelete:Cascade)
+  workspace WorkSpace @relation(fields:[workspace_id], references:[id], onDelete: Cascade)
+  accepted Boolean @default(false)
+  created_at DateTime @default(now())
+
+  @@unique([email, workspace_id])
+}
+
+model Notification {
+  id String @id @default(uuid())
+  text String
+  seen Boolean @default(false)
+  user_id String
+  user User @relation(fields:[user_id], references:[id], onDelete:Cascade)
+  created_at DateTime @default(now())
+}
+
+model Standup {
+  id String @id @default(uuid())
+  yesterday String
+  today String
+  blockers String?
+  user_id String
+  user User @relation(fields:[user_id], references:[id], onDelete:Cascade)
+  workspace_id String
+  workspace WorkSpace @relation(fields:[workspace_id], references:[id], onDelete:Cascade)
+  date DateTime @default(now()) @db.Date // the day this standup is for (UTC), date only
+  created_at DateTime @default(now())
+
+  @@unique([user_id, workspace_id, date]) // one standup per person per workspace per day
+}
