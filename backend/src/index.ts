@@ -16,6 +16,9 @@ const app = express();
 // proxies /api/* to it (see frontend/next.config.ts), so the cookie stays first-party.
 app.use(express.json());
 
+// Cheap uptime check (no DB). Ping it every ~10 min so a free host doesn't put the server to sleep.
+app.get("/health", (_req, res) => void res.send("ok"));
+
 app.use("/auth", authRouter);
 app.use("/workspaces", requireAuth, workspacesRouter);
 app.use("/invites", requireAuth, invitesRouter);

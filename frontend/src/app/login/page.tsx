@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { Alert, Mail } from "@/components/icons";
 import { Avatar, Logo } from "@/components/ui";
@@ -16,12 +17,23 @@ const COPY: Record<Mode, { title: string; subtitle: string; submit: string }> = 
 // One page for log in, sign up and "forgot password".
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
+  // The mode lives in the URL (?mode=register|forgot), not in state: Next keeps this page alive in the
+  // background, so state set on an earlier visit would ignore the link that brought you back.
+  const param = useSearchParams().get("mode");
+  const mode: Mode = param === "register" || param === "forgot" ? param : "login";
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [resetSentTo, setResetSentTo] = useState<string>();
 
-  const switchTo = (next: Mode) => (setMode(next), setError(undefined), setResetSentTo(undefined));
+  // Clear leftovers from the previous mode whenever it changes (by a button here or a link elsewhere).
+  const [shownMode, setShownMode] = useState(mode);
+  if (shownMode !== mode) {
+    setShownMode(mode);
+    setError(undefined);
+    setResetSentTo(undefined);
+  }
+
+  const switchTo = (next: Mode) => router.replace(next === "login" ? "/login" : `/login?mode=${next}`, { scroll: false });
 
   async function submit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,9 +64,9 @@ export default function LoginPage() {
 
       <section className="flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-8 lg:hidden">
+          <Link href="/" className="mb-8 inline-block lg:hidden" aria-label="Daybrief home">
             <Logo />
-          </div>
+          </Link>
           <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
           <p className="mt-1 text-sm text-zinc-500">{copy.subtitle}</p>
 
@@ -137,9 +149,9 @@ function BrandPanel() {
             "radial-gradient(60% 50% at 15% 10%, color-mix(in oklab, var(--color-brand-400) 55%, transparent), transparent), radial-gradient(50% 50% at 90% 90%, color-mix(in oklab, var(--color-cyan-400) 45%, transparent), transparent)",
         }}
       />
-      <div className="relative">
+      <Link href="/" className="relative self-start" aria-label="Daybrief home">
         <Logo light />
-      </div>
+      </Link>
 
       <div className="relative max-w-md">
         <h2 className="text-4xl leading-tight font-semibold tracking-tight">Standups that don&apos;t need a meeting.</h2>

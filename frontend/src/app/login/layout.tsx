@@ -1,10 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
 // The page itself is a client component, which can't export metadata, so it lives here.
-// Uses the site-wide title and description; this just marks /login as the page's one true URL
-// (the homepage "/" redirects here for logged-out visitors).
-export const metadata: Metadata = { alternates: { canonical: "/login" } };
+export const metadata: Metadata = { title: "Log in", alternates: { canonical: "/login" } };
 
+// Suspense: the page reads ?mode=register (useSearchParams), which needs a boundary.
 export default function LoginLayout({ children }: LayoutProps<"/login">) {
-  return children;
+  return <Suspense>{children}</Suspense>;
 }
