@@ -2,6 +2,9 @@
   "name": "frontend",
   "version": "0.1.0",
   "private": true,
+  "description": "Daybrief web app: async daily standups for teams",
+  "author": "Muhammad Hammad",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
